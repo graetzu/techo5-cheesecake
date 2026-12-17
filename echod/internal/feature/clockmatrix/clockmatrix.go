@@ -27,6 +27,8 @@ import (
 
 	"github.com/HuskerMinion/techo5/echod/internal/component"
 	"github.com/HuskerMinion/techo5/echod/internal/feature/busy"
+	"github.com/HuskerMinion/techo5/echod/internal/feature/media"
+	"github.com/HuskerMinion/techo5/echod/internal/hardware/speaker"
 	"github.com/HuskerMinion/techo5/echod/internal/layout"
 )
 
@@ -380,6 +382,11 @@ func (m *Matrix) Run(ctx context.Context) error {
 	lastSnapAt := time.Time{}
 	var timerOn, alarmOn bool
 
+	// Track speaker volume/mute changes to flash a temporary volume overlay (2.5 s).
+	lastVol := media.Get().Volume()
+	lastMuted := media.Get().Muted()
+	var volUntil time.Time
+
 	tick := time.NewTicker(120 * time.Millisecond)
 	defer tick.Stop()
 
@@ -390,6 +397,14 @@ func (m *Matrix) Run(ctx context.Context) error {
 			timerOn = !snap.NextTimer.IsZero()
 			alarmOn = !snap.NextAlarm.IsZero()
 			lastSnapAt = now
+		}
+
+		curVol := media.Get().Volume()
+		curMuted := media.Get().Muted()
+		if curVol != lastVol || curMuted != lastMuted {
+			lastVol = curVol
+			lastMuted = curMuted
+			volUntil = now.Add(2500 * time.Millisecond)
 		}
 
 		m.mu.Lock()
@@ -429,7 +444,9 @@ func (m *Matrix) Run(ctx context.Context) error {
 				lastBrt = brt
 			}
 
-			if activeText == "" {
+			if now.Before(volUntil) {
+				renderVolume(&grid, curVol, curMuted)
+			} else if activeText == "" {
 				renderClock(&grid, now)
 			} else {
 				cols := renderStringColumns(activeText)
@@ -463,6 +480,35 @@ func (m *Matrix) Run(ctx context.Context) error {
 		case <-m.notifyCh:
 		case <-tick.C:
 		}
+	}
+}
+
+func renderVolume(grid *[matrixCols][matrixRows]uint8, step int, muted bool) {
+	var cols [][matrixRows]uint8
+	if muted {
+		cols = renderStringColumns("MUTE")
+	} else {
+		pct := 0
+		if speaker.VolumeSteps > 0 {
+			pct = (step*100 + speaker.VolumeSteps/2) / speaker.VolumeSteps
+		}
+		if pct < 0 {
+			pct = 0
+		}
+		if pct > 100 {
+			pct = 100
+		}
+		// 3x5 speaker glyph + 2-column gap + percentage (0%..100%, max 20 cols).
+		cols = append(cols, renderStringColumns("🔊")...)
+		cols = append(cols, [matrixRows]uint8{}, [matrixRows]uint8{})
+		cols = append(cols, renderStringColumns(fmt.Sprintf("%d%%", pct))...)
+	}
+	if len(cols) > matrixCols {
+		cols = cols[:matrixCols]
+	}
+	offset := (matrixCols - len(cols)) / 2
+	for x, col := range cols {
+		grid[offset+x] = col
 	}
 }
 
@@ -570,6 +616,7 @@ var textFont = map[rune]glyph{
 	'<': {3, [5]uint8{0b001, 0b010, 0b100, 0b010, 0b001}},
 	'>': {3, [5]uint8{0b100, 0b010, 0b001, 0b010, 0b100}},
 	'♥': {5, [5]uint8{0b01010, 0b11111, 0b11111, 0b01110, 0b00100}},
+	'🔊': {3, [5]uint8{0b001, 0b111, 0b111, 0b111, 0b001}},
 }
 
 func renderStringColumns(s string) [][matrixRows]uint8 {
