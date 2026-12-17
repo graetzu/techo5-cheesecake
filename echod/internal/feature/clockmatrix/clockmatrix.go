@@ -31,9 +31,9 @@ import (
 )
 
 const (
-	matrixCols = 21
-	matrixRows = 5
-	ambientRaw = "/sys/bus/iio/devices/iio:device0/in_intensity0_raw"
+	matrixCols  = 21
+	matrixRows  = 5
+	ambientGlob = "/sys/bus/iio/devices/iio:device*/in_intensity0_raw"
 )
 
 type savedState struct {
@@ -341,7 +341,11 @@ func writeGrid(frames []string, grid [matrixCols][matrixRows]uint8, timerOn, ala
 }
 
 func readAmbientBrightness(minBrt, maxBrt int) int {
-	b, err := os.ReadFile(ambientRaw)
+	matches, err := filepath.Glob(ambientGlob)
+	if err != nil || len(matches) == 0 {
+		return (minBrt + maxBrt) / 2
+	}
+	b, err := os.ReadFile(matches[0])
 	if err != nil {
 		return (minBrt + maxBrt) / 2
 	}
