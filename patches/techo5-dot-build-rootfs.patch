@@ -1,0 +1,76 @@
+diff --git a/tools/linux/build-dot-rootfs.py b/tools/linux/build-dot-rootfs.py
+index 5a16e39..072f167 100755
+--- a/tools/linux/build-dot-rootfs.py
++++ b/tools/linux/build-dot-rootfs.py
+@@ -167,9 +167,13 @@ def main():
+     j = os.path.join
+     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+     ap.add_argument('--daemon', required=True, help='echod built with -tags dot (-tags dot,donut for the Dot 3)')
+-    ap.add_argument('--board', choices=('dot', 'donut', 'cannoli', 'brownie'), default='dot',
++    ap.add_argument('--board', choices=('dot', 'donut', 'cannoli', 'brownie', 'cheesecake'), default='dot',
+                     help='dot: the Echo Dot 2nd gen (biscuit, radar); donut: the Echo Dot 3rd gen and the Echo Input; '
+-                         'cannoli: the Echo Dot 5th gen; brownie: the Echo Dot 4th gen')
++                         'cannoli: the Echo Dot 5th gen; brownie: the Echo Dot 4th gen; '
++                         'cheesecake: the Echo Dot with Clock 5th gen')
++    ap.add_argument('--hwfixup', default=j(REPO, 'build', 'cheesecake-hwfixup', 'cheesecake_hwfixup.ko'),
++                    help='with --board cheesecake: cheesecake_hwfixup.ko embedded in /usr/lib/techo5/ so boot.sh '
++                         'can load audio even on a rescue-only boot_b ramdisk')
+     ap.add_argument('--wpa-supplicant', default=j(REPO, 'build', 'wpa_supplicant', 'wpa_supplicant'),
+                     help="with --board donut or cannoli: build-wpa-supplicant.sh's")
+     ap.add_argument('--bt-modules', default=j(REPO, 'build', 'bt-modules'),
+@@ -206,7 +210,8 @@ def main():
+     # ubiblock), and Bluetooth only once a stack built for its 4.9 kernel is given (--bt-modules
+     # with a load-order); without one the image has no Bluetooth.
+     brownie = a.board == 'brownie'
+-    cannoli = a.board == 'cannoli' or brownie
++    cheesecake = a.board == 'cheesecake'
++    cannoli = a.board == 'cannoli' or brownie or cheesecake
+     if a.btbridge is None:
+         a.btbridge = j(REPO, 'bin', 'btbridge')
+         if not os.path.exists(a.btbridge) and os.path.exists(j(REPO, 'build', 'btbridge', 'btbridge')):
+@@ -214,10 +219,10 @@ def main():
+     busybox = j(a.inputs, 'busybox.static')
+     if cannoli:
+         if a.bt_modules == j(REPO, 'build', 'bt-modules'):
+-            a.bt_modules = j(REPO, 'build', 'brownie-bt-modules' if brownie else 'cannoli-bt-modules')
++            a.bt_modules = j(REPO, 'build', 'brownie-bt-modules' if brownie else ('cheesecake-bt-modules' if cheesecake else 'cannoli-bt-modules'))
+         order_file = j(a.bt_modules, 'load-order')
+-        if brownie and not os.path.exists(order_file):
+-            print('no %s: the image has no Bluetooth stack (none is built for the 4.9 kernel yet)' % order_file)
++        if (brownie or cheesecake) and not os.path.exists(order_file):
++            print('no %s: the image has no Bluetooth stack (optional for %s)' % (order_file, a.board))
+             order, modules = [], []
+         elif not os.path.exists(order_file):
+             sys.exit('missing %s (tools/linux/build-cannoli-bt-modules.sh)' % order_file)
+@@ -237,7 +242,11 @@ def main():
+         if not os.path.exists(f):
+             sys.exit('missing %s (docs/building.md says how to fetch or build it)' % f)
+     pryon_stream, vendorwake_exec = resolve_vendorwake(a.pryon_stream, a.vendorwake_exec, a.techo5)
+-    vw_adds = vendorwake_adds(pryon_stream, vendorwake_exec)
++    if cheesecake and (not os.path.isfile(pryon_stream) or not os.path.isfile(vendorwake_exec)):
++        print('no vendor-wake helpers (pryon_stream/vendorwake-exec): skipping for cheesecake (open-source wake words still included)')
++        vw_adds = []
++    else:
++        vw_adds = vendorwake_adds(pryon_stream, vendorwake_exec)
+     print('btbridge: %s' % btbridge_text(a.btbridge))
+     # The wake word models every unit offers: boot.sh adds any a unit is missing.
+     models = [m for m in sorted(glob.glob(j(a.inputs, 'models', '*.tflite')) + glob.glob(j(a.inputs, 'models', '*.json')))
+@@ -281,7 +290,7 @@ def main():
+             # avahi announces only what the AirPlay and Spotify Connect receivers register, not SSH.
+             '--drop', 'etc/avahi/services/ssh.service', '--drop', 'etc/avahi/services/sftp-ssh.service',
+             '--release', '%s %s (%s)' % ({'donut': 'techo5-donut', 'cannoli': 'techo5-cannoli',
+-                                          'brownie': 'techo5-brownie'}.get(a.board, 'techo5-dot'),
++                                          'brownie': 'techo5-brownie', 'cheesecake': 'techo5-cheesecake'}.get(a.board, 'techo5-dot'),
+                                          a.release, commit), '-o', a.out]
+     for b in bluealsa:
+         cmd += ['--add', b + '=/usr/bin/bluealsa']
+@@ -291,6 +300,9 @@ def main():
+             cmd += ['--data', '%s=/usr/lib/techo5/modules/%s' % (m, os.path.basename(m))]
+     else:
+         cmd += ['--add', a.wmtup + '=/usr/local/bin/wmtup']
++    if cheesecake and os.path.exists(a.hwfixup):
++        cmd += ['--data', '%s=/usr/lib/techo5/cheesecake_hwfixup.ko' % a.hwfixup]
++        print('hwfixup: %s -> /usr/lib/techo5/cheesecake_hwfixup.ko' % a.hwfixup)
+     if cannoli and not brownie:
+         cmd += ['--add', a.ubiblock + '=/usr/local/bin/ubiblock']
+     # Each program built from others' sources carries its licenses (tools/linux/licenses) in /usr/share/licenses.

@@ -1,0 +1,40 @@
+diff --git a/echod/internal/feature/addons/catalog/catalog.go b/echod/internal/feature/addons/catalog/catalog.go
+index 425bc6bc..0d38e027 100644
+--- a/echod/internal/feature/addons/catalog/catalog.go
++++ b/echod/internal/feature/addons/catalog/catalog.go
+@@ -351,13 +351,13 @@ var Families = []string{"show", "spot", "dot"}
+ var Boards = map[string][]string{
+ 	"show": {"cronos", "checkers", "crown", "athena", "skylight", "thinksmart"},
+ 	"spot": {"rook"},
+-	"dot":  {"biscuit", "radar", "donut", "cupcake", "brownie", "cannoli"},
++	"dot":  {"biscuit", "radar", "donut", "cupcake", "brownie", "cannoli", "cheesecake"},
+ }
+ 
+ // newerBoards joined Boards after devices shipped with the first list. A device from before them
+ // refuses a catalog that has a version naming one, so such a version requires featureBoards2 and an
+ // older device skips just that version.
+-var newerBoards = []string{"thinksmart", "brownie", "cannoli"}
++var newerBoards = []string{"thinksmart", "brownie", "cannoli", "cheesecake"}
+ 
+ // featureBoards2 is the feature a version requires when it names one of newerBoards.
+ const featureBoards2 = "boards2"
+diff --git a/echod/internal/layout/board_cannoli.go b/echod/internal/layout/board_cannoli.go
+index 58a39f6f..af3021ae 100644
+--- a/echod/internal/layout/board_cannoli.go
++++ b/echod/internal/layout/board_cannoli.go
+@@ -1,4 +1,4 @@
+-//go:build dot && cannoli && !brownie
++//go:build dot && cannoli && !brownie && !cheesecake
+ 
+ package layout
+ 
+diff --git a/echod/internal/update/arch_cannoli.go b/echod/internal/update/arch_cannoli.go
+index e98c4d02..69cd52cc 100644
+--- a/echod/internal/update/arch_cannoli.go
++++ b/echod/internal/update/arch_cannoli.go
+@@ -1,4 +1,4 @@
+-//go:build dot && cannoli && !brownie
++//go:build dot && cannoli && !brownie && !cheesecake
+ 
+ package update
+ 
