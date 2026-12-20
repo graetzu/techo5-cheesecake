@@ -1,40 +1,86 @@
-diff --git a/echod/internal/feature/addons/catalog/catalog.go b/echod/internal/feature/addons/catalog/catalog.go
-index 425bc6bc..0d38e027 100644
---- a/echod/internal/feature/addons/catalog/catalog.go
-+++ b/echod/internal/feature/addons/catalog/catalog.go
-@@ -351,13 +351,13 @@ var Families = []string{"show", "spot", "dot"}
+diff --git i/echod/internal/feature/addons/catalog/catalog.go w/echod/internal/feature/addons/catalog/catalog.go
+index 936ad7f..1f0fe40 100644
+--- i/echod/internal/feature/addons/catalog/catalog.go
++++ w/echod/internal/feature/addons/catalog/catalog.go
+@@ -357,13 +357,13 @@ var Families = []string{"show", "spot", "dot"}
  var Boards = map[string][]string{
  	"show": {"cronos", "checkers", "crown", "athena", "skylight", "thinksmart"},
  	"spot": {"rook"},
--	"dot":  {"biscuit", "radar", "donut", "cupcake", "brownie", "cannoli"},
-+	"dot":  {"biscuit", "radar", "donut", "cupcake", "brownie", "cannoli", "cheesecake"},
+-	"dot":  {"biscuit", "radar", "donut", "cupcake", "brownie", "cannoli", "churro"},
++	"dot":  {"biscuit", "radar", "donut", "cupcake", "brownie", "cannoli", "churro", "cheesecake"},
  }
  
  // newerBoards joined Boards after devices shipped with the first list. A device from before them
  // refuses a catalog that has a version naming one, so such a version requires featureBoards2 and an
  // older device skips just that version.
--var newerBoards = []string{"thinksmart", "brownie", "cannoli"}
-+var newerBoards = []string{"thinksmart", "brownie", "cannoli", "cheesecake"}
+-var newerBoards = []string{"thinksmart", "brownie", "cannoli", "churro"}
++var newerBoards = []string{"thinksmart", "brownie", "cannoli", "churro", "cheesecake"}
  
  // featureBoards2 is the feature a version requires when it names one of newerBoards.
  const featureBoards2 = "boards2"
-diff --git a/echod/internal/layout/board_cannoli.go b/echod/internal/layout/board_cannoli.go
-index 58a39f6f..af3021ae 100644
---- a/echod/internal/layout/board_cannoli.go
-+++ b/echod/internal/layout/board_cannoli.go
+diff --git i/echod/internal/layout/board_cannoli.go w/echod/internal/layout/board_cannoli.go
+index d390c46..42cfc48 100644
+--- i/echod/internal/layout/board_cannoli.go
++++ w/echod/internal/layout/board_cannoli.go
 @@ -1,4 +1,4 @@
--//go:build dot && cannoli && !brownie
-+//go:build dot && cannoli && !brownie && !cheesecake
+-//go:build dot && cannoli && !brownie && !churro
++//go:build dot && cannoli && !brownie && !churro && !cheesecake
  
  package layout
  
-diff --git a/echod/internal/update/arch_cannoli.go b/echod/internal/update/arch_cannoli.go
-index e98c4d02..69cd52cc 100644
---- a/echod/internal/update/arch_cannoli.go
-+++ b/echod/internal/update/arch_cannoli.go
+diff --git i/echod/internal/layout/board_cannoli_test.go w/echod/internal/layout/board_cannoli_test.go
+index 63aecf3..6d3d619 100644
+--- i/echod/internal/layout/board_cannoli_test.go
++++ w/echod/internal/layout/board_cannoli_test.go
 @@ -1,4 +1,4 @@
--//go:build dot && cannoli && !brownie
-+//go:build dot && cannoli && !brownie && !cheesecake
+-//go:build dot && cannoli && !brownie && !churro
++//go:build dot && cannoli && !brownie && !churro && !cheesecake
+ 
+ package layout
+ 
+diff --git i/echod/internal/update/arch_cannoli.go w/echod/internal/update/arch_cannoli.go
+index 6fd812f..235754f 100644
+--- i/echod/internal/update/arch_cannoli.go
++++ w/echod/internal/update/arch_cannoli.go
+@@ -1,4 +1,4 @@
+-//go:build dot && cannoli && !brownie && !churro
++//go:build dot && cannoli && !brownie && !churro && !cheesecake
  
  package update
  
+diff --git i/echod/internal/update/arch_cannoli_test.go w/echod/internal/update/arch_cannoli_test.go
+index 0a1e19a..ee883f6 100644
+--- i/echod/internal/update/arch_cannoli_test.go
++++ w/echod/internal/update/arch_cannoli_test.go
+@@ -1,4 +1,4 @@
+-//go:build dot && cannoli && !brownie && !churro
++//go:build dot && cannoli && !brownie && !churro && !cheesecake
+ 
+ package update
+ 
+diff --git i/echod/internal/update/delta_linux.go w/echod/internal/update/delta_linux.go
+index b88c03d..633a0e8 100644
+--- i/echod/internal/update/delta_linux.go
++++ w/echod/internal/update/delta_linux.go
+@@ -44,7 +44,7 @@ import (
+ var (
+ 	// deltaBoard is true on the boards whose updates may be built from a pack: the Echo Dot 4th and
+ 	// 5th gen (phase 1). A variable so a test can stand on one.
+-	deltaBoard = archSuffix == "-cannoli" || archSuffix == "-brownie"
++	deltaBoard = archSuffix == "-cannoli" || archSuffix == "-brownie" || archSuffix == "-cheesecake"
+ 
+ 	// fsRatio is what a byte of file data takes on the filesystem holding path: about two thirds on
+ 	// UBIFS, which compresses (measured 12-18: 63.4 MB of flash for a 93 MB tree, rounded up here), and
+diff --git i/echod/internal/update/inplace_linux.go w/echod/internal/update/inplace_linux.go
+index bc47a19..a68216e 100644
+--- i/echod/internal/update/inplace_linux.go
++++ w/echod/internal/update/inplace_linux.go
+@@ -30,7 +30,7 @@ import (
+ var (
+ 	// inPlaceBoard is true on the boards whose store may hold one slot only. Every other board
+ 	// keeps the A/B install.
+-	inPlaceBoard = archSuffix == "-cannoli" || archSuffix == "-brownie" || archSuffix == "-churro"
++	inPlaceBoard = archSuffix == "-cannoli" || archSuffix == "-brownie" || archSuffix == "-churro" || archSuffix == "-cheesecake"
+ 
+ 	// inPlaceSuffix names which in-place board this binary was built for, as a variable so a test
+ 	// can exercise each board's guide text without rebuilding.

@@ -284,7 +284,7 @@ def uboot_read_length(uboot):
     return int(m.group(1), 16)
 
 
-HWFIXUP_ARG = re.compile(r"^(nodes|ring)=[A-Za-z0-9_@,./-]+$")
+HWFIXUP_ARG = re.compile(r"^(nodes|ring)=[A-Za-z0-9_@,./|-]+$")
 
 
 def hwfixup_args(v):

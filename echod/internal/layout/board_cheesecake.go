@@ -22,3 +22,6 @@ func Cannoli() bool { return true }
 
 // Brownie is whether this is the Echo Dot 4th gen: never on this one.
 func Brownie() bool { return false }
+
+// Churro is whether this is the Echo Pop 1st gen: never on this one.
+func Churro() bool { return false }

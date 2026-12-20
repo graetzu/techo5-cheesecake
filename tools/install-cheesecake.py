@@ -657,12 +657,12 @@ def main():
     ap.add_argument('--serial', help="the unit's USB serial (adb devices)")
     ap.add_argument('--firebreak', default=os.environ.get('FIREBREAK') or os.path.join(os.path.dirname(repo_root()), 'firebreak'),
                     help='a firebreak checkout with the cheesecake route (default ../firebreak; uvx from main when missing)')
-    ap.add_argument('--rootfs', help='a cheesecake root filesystem tarball; none exists yet (no board in echod)')
-    ap.add_argument('--rescue-only', action='store_true', default=True,
-                    help='no root filesystem: slot B stays the rescue environment (the only option until a '
-                    'cheesecake board exists in echod)')
+    ap.add_argument('--rootfs', help='a cheesecake root filesystem tarball (built with build-dot-rootfs.py --board cheesecake)')
+    ap.add_argument('--rescue-only', action='store_true', default=False,
+                    help='no root filesystem: slot B stays the rescue environment (also the default when --rootfs is omitted)')
     ap.add_argument('--hwfixup', help='cheesecake_hwfixup.ko (default build/cheesecake-hwfixup/cheesecake_hwfixup.ko)')
-    ap.add_argument('--hwfixup-args', default='')
+    ap.add_argument('--hwfixup-args', default='',
+                    help="parameters baked into the ramdisk for cheesecake_hwfixup.ko (supports '|' node alternatives)")
     ap.add_argument('--no-bluetooth', action='store_true', help='leave out Bluetooth drivers from the image (Wi-Fi only)')
     ap.add_argument('--name', help='the name Home Assistant shows (asked for when missing)')
     ap.add_argument('--key-file', help='where the Home Assistant key is kept (default backups/<serial>/home-assistant.key)')

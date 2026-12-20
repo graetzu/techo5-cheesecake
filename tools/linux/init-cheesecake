@@ -47,19 +47,9 @@ echo 0 > /sys/module/printk/parameters/disable_uart 2>/dev/null
 echo 7 4 1 7 > /proc/sys/kernel/printk
 
 LOGDIR=/tmp
-# The ring, the amplifier and the microphone converter: U-Boot leaves their nodes disabled on this
-# recovery boot (cheesecake-hwfixup/cheesecake_hwfixup.c), and the module makes their devices from them. First,
-# so the sound card's deferred probe finds its codecs while the rest comes up.
-# Its parameters, if the image was built with any (--hwfixup-args: ring=<node> picks the ring's chip, #780).
-[ -e /lib/modules/techo5/cheesecake_hwfixup.ko ] && $BB insmod /lib/modules/techo5/cheesecake_hwfixup.ko \
-	$($BB cat /lib/modules/techo5/cheesecake_hwfixup.args 2>/dev/null) 2>/tmp/hwfixup.err
 say() { echo "techo5-cheesecake: $*"; echo "$($BB cut -d' ' -f1 /proc/uptime) $*" >> $LOGDIR/first-boot.log 2>/dev/null; }
 
 say "init started: $($BB uname -r) $($BB uname -m)"
-if [ -e /lib/modules/techo5/cheesecake_hwfixup.ko ]; then
-	[ -s /tmp/hwfixup.err ] && say "cheesecake_hwfixup: $($BB cat /tmp/hwfixup.err)"
-	say "$($BB dmesg | $BB grep -o 'cheesecake_hwfixup: [0-9]* of [0-9]* parts brought up' | $BB tail -1)"
-fi
 
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export HOME=/root
@@ -103,6 +93,23 @@ if vol=$(ubivol userdata) && $BB mount -t ubifs -o noatime ubi0:userdata /data 2
 	say "userdata ($vol) mounted"
 else
 	say "userdata would not mount: $($BB cat /tmp/data.err 2>/dev/null)"
+fi
+
+# The clock display, ring, amplifier and microphone converter: U-Boot leaves their nodes disabled on this
+# recovery boot (cheesecake-hwfixup/cheesecake_hwfixup.c), and the module makes their devices from them.
+# Loaded right after userdata mounts so /data/techo5-linux/hwfixup.args overrides any ramdisk-baked
+# /lib/modules/techo5/cheesecake_hwfixup.args without requiring a boot_b reflash.
+if [ -e /lib/modules/techo5/cheesecake_hwfixup.ko ]; then
+	hwargs=
+	if [ -n "$DATA_UP" ] && [ -f /data/techo5-linux/hwfixup.args ] && [ ! -L /data/techo5-linux/hwfixup.args ]; then
+		hwargs=$($BB cat /data/techo5-linux/hwfixup.args 2>/dev/null)
+	fi
+	if [ -z "$hwargs" ] && [ -f /lib/modules/techo5/cheesecake_hwfixup.args ]; then
+		hwargs=$($BB cat /lib/modules/techo5/cheesecake_hwfixup.args 2>/dev/null)
+	fi
+	$BB insmod /lib/modules/techo5/cheesecake_hwfixup.ko $hwargs 2>/tmp/hwfixup.err
+	[ -s /tmp/hwfixup.err ] && say "cheesecake_hwfixup: $($BB cat /tmp/hwfixup.err)"
+	say "$($BB dmesg | $BB grep -o 'cheesecake_hwfixup: [0-9]* of [0-9]* parts brought up' | $BB tail -1)"
 fi
 
 # --- The root filesystem: a slot of the store on userdata, as on the Echo Dot 3rd gen (init-donut), and
