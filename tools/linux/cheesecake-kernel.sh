@@ -27,9 +27,11 @@
 #   cheesecake_init; cheesecake_tree; cheesecake_config; cheesecake_build
 #   cheesecake_check_imports <dir of our .ko>; cheesecake_check_vermagic <dir of our .ko>
 # Environment: WORK (default ~/cheesecake-kernel-6571), FILL, CONFIG, KCRC (default
-# tools/linux/kcrc.py beside this script), CROSS_COMPILE.
+# tools/linux/kcrc.py beside this script), CROSS_COMPILE, RELEASE (the shipped kernel's
+# `uname -r`; the default below is one unit's - a cheesecake on another build differs, so
+# set RELEASE to its `uname -r` rather than editing this line).
 
-RELEASE=-ab0013222532352
+RELEASE=${RELEASE:--ab0013222532352}
 
 cheesecake_init() {
 	LIBHERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
