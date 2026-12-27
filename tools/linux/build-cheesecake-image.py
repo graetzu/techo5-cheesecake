@@ -25,10 +25,10 @@ signature covers is unchanged; and the image is no longer than what the unit's U
 ("ubi read 41000000 boot_b <length>" in uboot_b.img), since a longer one would be cut short and fail its
 hash.
 
-STOCK_BOOT_SHA256 below is pinned to one unit's boot_a on Fire OS 6574.1 (NS65741/8149) - the only build
-this has been checked against so far (firebreak's cheesecake route roots a unit on whichever of its six
-listed builds it already runs, unlike cannoli's single target build, so a unit on another build needs its
-own boot_a hash added here, read from its own backup, before this will accept it).
+STOCK_BOOT_SHA256 below is a set of known-good boot_a FIT hashes, one per Fire OS build it has been
+checked against (NS65741/8149 and NS6575/8349 so far). firebreak's cheesecake route roots a unit on
+whichever of its six listed builds it already runs, unlike cannoli's single target build, so a unit on
+another build needs its own boot_a hash added to the set, read from its own backup, before this accepts it.
 
 No cheesecake_hwfixup module exists yet (unlike cannoli's, which enables its ring/amp/mic I2C nodes), so
 this image's rescue environment has no audio or ring - networking and SSH only - until that hardware is
@@ -50,10 +50,13 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 
-# Fire OS 6574.1 (NS65741/8149)'s boot.img, the FIT this one cheesecake unit's slot A starts from (read
-# from its own firebreak backup, boot_a.bin, fit_image()'d and hashed - see the docstring above: a unit on
-# another of cheesecake's six listed builds needs its own hash added here).
-STOCK_BOOT_SHA256 = "13d2b9f071e77f70360d96de030e780c46606e908d08a66502215c1c82cb5e64"
+# Known-good stock boot.img FIT hashes, one per Fire OS build, each read from a unit's own firebreak
+# backup (boot_a.bin, fit_image()'d and hashed - see the docstring above). A unit on another of
+# cheesecake's six listed builds adds its own hash here before build_image() will accept its boot_a.
+STOCK_BOOT_SHA256 = {
+    "13d2b9f071e77f70360d96de030e780c46606e908d08a66502215c1c82cb5e64",  # Fire OS 6574.1 (NS65741/8149)
+    "f58b26e7625c2302f120ec6c0f00bc6823cc5a29392bd6ef3bf611122881b8fd",  # Fire OS 6.5.7.x (NS6575/8349)
+}
 CONFIG = "cheesecake-pvt-recovery"
 
 # The unit's Wi-Fi: the modules in the order Fire OS loads them (init.connectivity.rc, then the driver)
@@ -319,8 +322,9 @@ def main():
     bundle, m0 = j(a.unit, "bundle"), j(a.unit, "m0")
     boot = a.boot or j(bundle, "boot_a.img")
     stock = fit_image(read(boot))
-    if hashlib.sha256(stock).hexdigest() != STOCK_BOOT_SHA256:
-        sys.exit("%s is not Fire OS 8349's boot.img" % boot)
+    if hashlib.sha256(stock).hexdigest() not in STOCK_BOOT_SHA256:
+        sys.exit("%s is not a known-good stock boot.img (FIT sha256 %s not in STOCK_BOOT_SHA256; add it "
+                 "from this unit's own backup if its build is trusted)" % (boot, hashlib.sha256(stock).hexdigest()))
     limit = uboot_read_length(read(a.uboot or j(bundle, "uboot_b.img")))
 
     ramdisk, entries, raw_size = initramfs(a, m0)
