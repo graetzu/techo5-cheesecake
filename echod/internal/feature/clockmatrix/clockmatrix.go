@@ -26,6 +26,7 @@ import (
 	esphome "github.com/ygelfand/go-esphome-device"
 
 	"github.com/HuskerMinion/techo5/echod/internal/component"
+	"github.com/HuskerMinion/techo5/echod/internal/config"
 	"github.com/HuskerMinion/techo5/echod/internal/feature/busy"
 	"github.com/HuskerMinion/techo5/echod/internal/feature/media"
 	"github.com/HuskerMinion/techo5/echod/internal/hardware/speaker"
@@ -513,8 +514,18 @@ func renderVolume(grid *[matrixCols][matrixRows]uint8, step int, muted bool) {
 }
 
 func renderClock(grid *[matrixCols][matrixRows]uint8, now time.Time) {
-	s := now.Format("1504")
-	drawClockDigit(grid, 0, rune(s[0]))
+	// 24-hour by default; when Screen.Clock24 is off, show 12-hour time with the
+	// leading zero of the hour blanked. That setting is what Home Assistant and
+	// first-run language management set (12-hour for English).
+	clock24 := config.Get().Screen.Clock24
+	layout := "1504"
+	if !clock24 {
+		layout = "0304"
+	}
+	s := now.Format(layout)
+	if clock24 || s[0] != '0' {
+		drawClockDigit(grid, 0, rune(s[0]))
+	}
 	drawClockDigit(grid, 5, rune(s[1]))
 	if now.Second()%2 == 0 {
 		grid[10][1] = 0xff
