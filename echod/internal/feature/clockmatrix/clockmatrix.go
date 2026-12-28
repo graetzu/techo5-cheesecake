@@ -36,12 +36,19 @@ const (
 	matrixCols  = 21
 	matrixRows  = 5
 	ambientGlob = "/sys/bus/iio/devices/iio:device*/in_intensity0_raw"
+
+	// Auto-brightness runs from the minimum the owner chose (defaultMinBrt until then), in the dark,
+	// up to autoMaxBrt at ambientFull and brighter.
+	defaultMinBrt = 20
+	autoMaxBrt    = 180
+	ambientFull   = 800
 )
 
 type savedState struct {
 	Enabled    bool   `json:"enabled"`
 	AutoBrt    bool   `json:"auto_brightness"`
 	ManualBrt  int    `json:"brightness"`
+	MinBrt     int    `json:"min_brightness,omitempty"`
 	StaticText string `json:"text,omitempty"`
 }
 
@@ -69,6 +76,7 @@ type Matrix struct {
 	enabled    bool
 	autoBrt    bool
 	manualBrt  int
+	minBrt     int
 	staticText string
 	tempText   string
 	tempUntil  time.Time
@@ -78,6 +86,7 @@ type Matrix struct {
 	swEnabled *esphome.Switch
 	swAutoBrt *esphome.Switch
 	numBrt    *esphome.Number
+	numMinBrt *esphome.Number
 	txtText   *esphome.Text
 	actions   []*esphome.Action
 	notifyCh  chan struct{}
@@ -88,6 +97,7 @@ func newMatrix() *Matrix {
 		enabled:   true,
 		autoBrt:   true,
 		manualBrt: 120,
+		minBrt:    defaultMinBrt,
 		notifyCh:  make(chan struct{}, 1),
 	}
 	m.loadState()
@@ -157,6 +167,29 @@ func newMatrix() *Matrix {
 	}
 	m.numBrt.Set(float32(m.manualBrt))
 
+	m.numMinBrt = &esphome.Number{
+		Base: esphome.Base{
+			ObjectID: "clock_display_minimum_brightness",
+			Name:     "Clock display minimum brightness",
+			Icon:     "mdi:brightness-4",
+			Category: esphome.CategoryConfig,
+		},
+		Min:  1,
+		Max:  autoMaxBrt,
+		Step: 1,
+		Mode: esphome.NumberSlider,
+		OnCommand: func(v float32) {
+			b := min(max(int(v+0.5), 1), autoMaxBrt)
+			m.mu.Lock()
+			m.minBrt = b
+			m.saveLocked()
+			m.mu.Unlock()
+			m.numMinBrt.Set(float32(b))
+			m.wake()
+		},
+	}
+	m.numMinBrt.Set(float32(m.minBrt))
+
 	m.txtText = &esphome.Text{
 		Base: esphome.Base{
 			ObjectID: "clock_display_text",
@@ -219,6 +252,9 @@ func (m *Matrix) loadState() {
 	if st.ManualBrt >= 1 && st.ManualBrt <= 255 {
 		m.manualBrt = st.ManualBrt
 	}
+	if st.MinBrt >= 1 && st.MinBrt <= autoMaxBrt {
+		m.minBrt = st.MinBrt
+	}
 	m.staticText = st.StaticText
 }
 
@@ -227,6 +263,7 @@ func (m *Matrix) saveLocked() {
 		Enabled:    m.enabled,
 		AutoBrt:    m.autoBrt,
 		ManualBrt:  m.manualBrt,
+		MinBrt:     m.minBrt,
 		StaticText: m.staticText,
 	}
 	b, err := json.Marshal(st)
@@ -244,7 +281,7 @@ func (m *Matrix) saveLocked() {
 func (m *Matrix) Name() string { return "clock matrix" }
 
 func (m *Matrix) Entities() []esphome.Entity {
-	return []esphome.Entity{m.swEnabled, m.swAutoBrt, m.numBrt, m.txtText}
+	return []esphome.Entity{m.swEnabled, m.swAutoBrt, m.numBrt, m.numMinBrt, m.txtText}
 }
 
 func (m *Matrix) Actions() []*esphome.Action { return m.actions }
@@ -355,13 +392,13 @@ func readAmbientBrightness(minBrt, maxBrt int) int {
 	if err != nil {
 		return (minBrt + maxBrt) / 2
 	}
-	if v < 0 {
-		v = 0
-	}
-	if v > 800 {
-		v = 800
-	}
-	return minBrt + (v*(maxBrt-minBrt))/800
+	return ambientLevel(v, minBrt, maxBrt)
+}
+
+// ambientLevel is the brightness for a raw light reading: minBrt at 0, maxBrt at ambientFull and up.
+func ambientLevel(raw, minBrt, maxBrt int) int {
+	raw = min(max(raw, 0), ambientFull)
+	return minBrt + (raw*(maxBrt-minBrt))/ambientFull
 }
 
 func (m *Matrix) Run(ctx context.Context) error {
@@ -411,6 +448,7 @@ func (m *Matrix) Run(ctx context.Context) error {
 		enabled := m.enabled
 		autoBrt := m.autoBrt
 		manualBrt := m.manualBrt
+		minBrt := m.minBrt
 		if m.tempText != "" && !m.tempUntil.IsZero() && now.After(m.tempUntil) {
 			m.tempText = ""
 			m.tempUntil = time.Time{}
@@ -437,7 +475,7 @@ func (m *Matrix) Run(ctx context.Context) error {
 		} else {
 			brt := manualBrt
 			if autoBrt {
-				brt = readAmbientBrightness(20, 180)
+				brt = readAmbientBrightness(minBrt, autoMaxBrt)
 			}
 			if brt != lastBrt {
 				writeBrightness(frames, brt)
